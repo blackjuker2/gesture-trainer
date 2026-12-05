@@ -211,8 +211,15 @@ function refill() {
   })().finally(() => { refilling = null; });
   return refilling;
 }
-const imgUrl = u => u;
-function preload() { if (!queue[0]) return; const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = imgUrl(queue[0].large_file_url || queue[0].file_url); }
+// Ways to load a Danbooru image; the first one that works is remembered and tried first.
+const METHODS = [
+  u => [u, "no-referrer"],                          // direct, no referrer
+  u => [u, "strict-origin-when-cross-origin"],      // direct, normal referrer
+  u => ["https://wsrv.nl/?url=" + encodeURIComponent(u) + "&w=1600&we", "no-referrer"],  // via wsrv.nl image proxy
+];
+let method = 0, fails = 0, lastFailUrl = "";
+function loadInto(img, u, m) { const [src, ref] = METHODS[m](u); img.referrerPolicy = ref; img.src = src; }
+function preload() { if (queue[0]) loadInto(new Image(), queue[0].large_file_url || queue[0].file_url, method); }
 
 // ---------- sound ----------
 let ac = null;
@@ -235,11 +242,13 @@ function hud() {
   $("count").textContent = (cur + 1) + (S.count ? " / " + S.count : "");
   $("bPause").textContent = paused ? "Resume" : "Pause";
 }
-function message(title, text) {
+function message(title, text, href) {
   const m = $("msg"); m.innerHTML = "";
   if (!title) { m.classList.add("hide"); return; }
   const d = document.createElement("div"), b = document.createElement("b");
-  b.textContent = title; d.appendChild(b); d.appendChild(document.createTextNode(text || "")); m.appendChild(d);
+  b.textContent = title; d.appendChild(b); d.appendChild(document.createTextNode(text || ""));
+  if (href) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "test image"; a.style.color = "var(--acc)"; d.appendChild(a); }
+  m.appendChild(d);
   m.classList.remove("hide");
 }
 function tick(t) {
@@ -257,9 +266,22 @@ function show(p) {
   running = false; remaining = S.secs; lastBeep = -1;
   const token = ++loadToken, pic = $("pic");
   message("Loading…", "");
-  pic.onload = () => { if (token !== loadToken) return; message(); running = true; };
-  pic.onerror = () => { if (token !== loadToken) return; hist.splice(cur, 1); cur--; next(); };
-  pic.src = imgUrl(p.large_file_url || p.file_url);
+  const urls = [p.large_file_url, p.file_url].filter((u, i, a) => u && a.indexOf(u) === i);
+  const attempts = [];
+  for (let k = 0; k < METHODS.length; k++) for (const u of urls) attempts.push([u, (method + k) % METHODS.length]);
+  let i = 0, curM = method;
+  const tryNext = () => {
+    if (i >= attempts.length) {                     // every way failed for this post
+      console.warn("[gesture] image failed every method:", urls);
+      fails++; lastFailUrl = urls[0]; hist.splice(cur, 1); cur--;
+      if (fails >= 4) return blocked();
+      return next();
+    }
+    const [u, m] = attempts[i++]; curM = m; loadInto(pic, u, m);
+  };
+  pic.onload = () => { if (token !== loadToken) return; method = curM; fails = 0; message(); running = true; };
+  pic.onerror = () => { if (token !== loadToken) return; console.warn("[gesture] image load failed, method", curM, pic.src); tryNext(); };
+  tryNext();
   $("src").href = "https://danbooru.donmai.us/posts/" + encodeURIComponent(p.id);
   preload(); hud();
 }
@@ -277,6 +299,10 @@ async function next() {
   hist.push(queue.shift()); cur = hist.length - 1; show(hist[cur]);
   refill().catch(() => {});
 }
+function blocked() {
+  running = false;
+  message("Images won't load", " Danbooru's search works, but its pictures were refused by every loading method. An ad/tracker blocker or your network may be blocking Danbooru's image server. Try disabling the blocker for this site, or open this ", lastFailUrl);
+}
 function prev() { if (cur > 0) { cur--; show(hist[cur]); } }
 
 function start() {
@@ -288,7 +314,7 @@ function start() {
   cfg = { inc: tagList(S.inc), exc: tagList(S.exc), poses: [...S.poses], solo: S.solo, full: S.full,
     ratings: S.rating === "gs" ? ["g", "s"] : ["g"], score: S.score };
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
-  queue = []; seen = new Set(); hist = []; cur = -1; paused = false;
+  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0;
   setToggle("bGray", S.gray); setToggle("bFlip", false);
   $("setup").classList.add("hide"); $("done").classList.add("hide"); $("play").classList.remove("hide");
   lastT = performance.now(); requestAnimationFrame(tick);
@@ -303,7 +329,7 @@ function finish() {
   for (const p of shown) {
     const a = document.createElement("a"), im = document.createElement("img");
     a.href = "https://danbooru.donmai.us/posts/" + encodeURIComponent(p.id); a.target = "_blank"; a.rel = "noopener";
-    im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.alt = "Pose " + p.id; im.src = imgUrl(p.preview_file_url || p.large_file_url);
+    im.loading = "lazy"; im.alt = "Pose " + p.id; loadInto(im, p.preview_file_url || p.large_file_url, method);
     a.appendChild(im); box.appendChild(a);
   }
 }
