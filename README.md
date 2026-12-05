@@ -1,31 +1,24 @@
 # Gesture Trainer
 
-Timed gesture-drawing practice with random pose references from Danbooru.
+Timed gesture-drawing practice with random pose references.
 
-- Pick the time per pose (30 s – 10 min, or custom) and session length
-- Choose pose tags (dynamic pose, action, fighting stance, jumping, foreshortening, …)
-- Add tags the image must include or exclude; solo / full-body / rating / minimum-score filters
-- When the timer hits 0 it moves to the next image
-- Keys: `Space` pause · `→` skip · `←` previous · `F` flip · `G` grayscale · `Esc` end
+**Use it online:** https://blackjuker2.github.io/gesture-trainer/ (nothing to install)
 
-## Use it
+## Features
 
-**Online:** https://blackjuker2.github.io/gesture-trainer/ (nothing to install)
+- **Sources:** Danbooru and Safebooru (anime art), and Openverse (free-licensed photos of real people). Mix any of them.
+- **Content rating:** General and Sensitive toggles, on or off independently. Questionable and Explicit content is never shown. Photos come from Openverse with mature results excluded.
+- **Timer:** time per pose (30 s – 10 min, or custom) and session length. When the timer hits 0 it moves to the next image.
+- **Poses and filters:** pose tags (dynamic pose, action, fighting stance, jumping, foreshortening, …), tags the image must include or exclude, solo, full-body and minimum-score filters.
+- **Photo credit:** each Openverse photo shows its title, creator and license, linked to the original.
+- **Keys:** `Space` pause · `→` skip · `←` previous · `F` flip · `G` grayscale · `Esc` end
 
-## Run locally (optional)
+## Notes
 
-Needs Python 3.8+ only (standard library, nothing to install).
+- Danbooru limits anonymous searches to 2 tags. The app sends what each site accepts and checks the remaining filters in your browser.
+- If an image server refuses direct loading, the app falls back to the free [wsrv.nl](https://wsrv.nl) image proxy.
+- An ad or tracker blocker can block the image sites; allow `blackjuker2.github.io` if images don't load.
 
-1. Download [`gesture_trainer.py`](gesture_trainer.py) (open it, then use the download button)
-2. Run `python gesture_trainer.py`
-3. The app opens at http://127.0.0.1:8765 (reachable only from your own PC)
+## Local Python version
 
-The local version proxies Danbooru through a small server, which helps if your network or browser blocks direct requests to Danbooru.
-
-### Optional: Danbooru account
-
-Without an account, Danbooru searches accept only 2 tags. The app sends what Danbooru accepts and checks the rest locally. With an account, more filtering happens on Danbooru's side and results come faster:
-
-```powershell
-$env:DANBOORU_LOGIN="name"; $env:DANBOORU_API_KEY="key"; python gesture_trainer.py
-```
+`gesture_trainer.py` is the earlier Danbooru-only version that runs as a local server (`python gesture_trainer.py`, Python 3.8+, no installs). The online version above has more features.

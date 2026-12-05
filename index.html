@@ -13,6 +13,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
+a{color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -28,18 +29,23 @@ legend{padding:0 8px;font-weight:650}
 .chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 15px;min-height:44px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 label.f{display:block;margin:14px 0 6px;color:var(--dim);font-size:14px}
-input[type=text],input[type=number],select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
+input[type=text],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:4px 16px}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px}
-.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.chk input{width:20px;height:20px;accent-color:var(--acc);flex:none}
+.opt{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0;padding-top:0}
+.opt input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--acc)}
+.opt span{font-weight:600}.opt small{grid-column:2;color:var(--dim);font-size:13px}
 .hint{color:var(--dim);font-size:13px;margin:6px 0 0}
-#go{display:block;width:100%;margin-top:22px;padding:16px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:19px;font-weight:700}
+#err{color:var(--acc);margin:14px 0 0;min-height:1.5em}
+#go{display:block;width:100%;margin-top:8px;padding:16px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:19px;font-weight:700}
 .keys{color:var(--dim);font-size:13px;margin-top:16px;text-align:center}
 kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
 </style>
 <main id="setup">
   <h1>Gesture Trainer</h1>
-  <p class="sub">Random Danbooru poses, one at a time, on a timer.</p>
+  <p class="sub">Random poses from anime boards and real photos, one at a time, on a timer.</p>
 
   <fieldset><legend>Time per pose</legend>
     <div class="row" id="times"></div>
@@ -49,6 +55,17 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12p
 
   <fieldset><legend>Session length</legend>
     <div class="row" id="counts"></div>
+  </fieldset>
+
+  <fieldset><legend>Sources</legend>
+    <label class="opt"><input type="checkbox" id="s_danbooru"><span>Danbooru</span><small>Anime art. Largest tag database, best pose tags.</small></label>
+    <label class="opt"><input type="checkbox" id="s_safebooru"><span>Safebooru</span><small>Anime art, safe-for-work site. Same style of tags.</small></label>
+    <label class="opt"><input type="checkbox" id="s_openverse"><span>Openverse photos</span><small>Free-licensed photos of real people. Uses your pose and "include" words as a search; the tag-only filters don't apply. Credit shown under each photo.</small></label>
+  </fieldset>
+
+  <fieldset><legend>Content rating</legend>
+    <label class="opt"><input type="checkbox" id="r_g"><span>General</span><small>No sexual content. Photos always count as General (mature photos are excluded).</small></label>
+    <label class="opt"><input type="checkbox" id="r_s"><span>Sensitive</span><small>Mildly suggestive anime art: swimsuits, revealing outfits, fanservice poses.</small></label>
   </fieldset>
 
   <fieldset><legend>Pose tags</legend>
@@ -67,15 +84,12 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12p
       <label class="chk"><input type="checkbox" id="sound"> Sound cues</label>
       <label class="chk"><input type="checkbox" id="gray"> Start in grayscale</label>
     </div>
-    <div class="grid">
-      <div><label class="f" for="rating">Ratings</label>
-        <select id="rating"><option value="g">General only</option><option value="gs">General + sensitive</option></select></div>
-      <div><label class="f" for="score">Minimum score</label>
-        <input type="number" id="score" min="0" step="5"></div>
-    </div>
-    <p class="hint">Tags use Danbooru names; spaces become underscores. Higher minimum score = better-known, usually cleaner art, but fewer matches.</p>
+    <label class="f" for="score">Minimum score (anime sources)</label>
+    <input type="number" id="score" min="0" step="5" style="max-width:220px">
+    <p class="hint">Tags use Danbooru names; spaces become underscores. A higher minimum score gives better-known, usually cleaner art, but fewer matches.</p>
   </fieldset>
 
+  <p id="err" role="alert"></p>
   <button id="go">Start session</button>
   <p class="keys"><kbd>Space</kbd> pause · <kbd>→</kbd> skip · <kbd>←</kbd> previous · <kbd>F</kbd> flip · <kbd>G</kbd> grayscale · <kbd>Esc</kbd> end</p>
 </main>
@@ -91,18 +105,19 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12p
 #hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
 #clock{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px}
 #clock.low{color:var(--acc)}
-#count{color:var(--dim);font-variant-numeric:tabular-nums;margin-right:auto}
+#count{color:var(--dim);font-variant-numeric:tabular-nums}
+#credit{flex:1 1 160px;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#credit a{color:var(--dim)}
 .hb{min-width:44px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent}
 .hb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#src{color:var(--dim);font-size:13px;text-decoration:none;padding:0 6px}
-@media(max-width:600px){#clock{font-size:24px;min-width:76px}#src{display:none}}
+@media(max-width:600px){#clock{font-size:24px;min-width:76px}#credit{order:9;flex-basis:100%}}
 </style>
 <section id="play" class="hide">
   <div id="bar"></div>
   <div id="stage"><img id="pic" alt="Pose reference" referrerpolicy="no-referrer"><div id="msg" class="hide"></div></div>
   <div id="hud">
     <span id="clock">0:00</span><span id="count"></span>
-    <a id="src" target="_blank" rel="noopener">source</a>
+    <span id="credit"></span>
     <button class="hb" id="bPrev" title="Previous (←)">◀</button>
     <button class="hb" id="bPause" title="Pause (Space)">Pause</button>
     <button class="hb" id="bNext" title="Skip (→)">▶</button>
@@ -130,16 +145,24 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12p
 <script>
 {
 const $ = id => document.getElementById(id);
+const enc = encodeURIComponent;
 const TIMES = [[30,"30 s"],[60,"1 min"],[120,"2 min"],[300,"5 min"],[600,"10 min"]];
 const COUNTS = [[5,"5"],[10,"10"],[20,"20"],[40,"40"],[0,"Unlimited"]];
 const POSES = [["dynamic_pose","Dynamic pose"],["action","Action"],["fighting_stance","Fighting stance"],["jumping","Jumping"],["running","Running"],["dancing","Dancing"],["midair","Midair"],["stretching","Stretching"],["contrapposto","Contrapposto"],["foreshortening","Foreshortening"],["from_below","From below"],["from_above","From above"],["kneeling","Kneeling"],["squatting","Squatting"],["sitting","Sitting"],["lying","Lying"],["arched_back","Arched back"],["leaning_forward","Leaning forward"],["looking_back","Looking back"],["outstretched_arms","Arms outstretched"]];
+// Photo search words for each pose tag (Openverse)
+const PHOTO_WORDS = {dynamic_pose:"dynamic pose",action:"action shot",fighting_stance:"martial arts",jumping:"jumping",running:"running athlete",dancing:"dancer",midair:"leap",stretching:"stretching",contrapposto:"standing model",foreshortening:"dynamic pose",from_below:"low angle person",from_above:"from above person",kneeling:"kneeling",squatting:"squatting",sitting:"sitting person",lying:"lying down person",arched_back:"backbend",leaning_forward:"leaning forward",looking_back:"looking over shoulder",outstretched_arms:"arms outstretched"};
 const DEFAULT_EXC = "comic, multiple_views, 4koma, chibi, text_focus, character_sheet";
 const IMG_EXT = new Set(["jpg","jpeg","png","webp","gif"]);
+const SRC_IDS = ["danbooru", "safebooru", "openverse"];
 
-const defaults = {secs:60, count:20, poses:["dynamic_pose","action","fighting_stance","jumping"], inc:"", exc:DEFAULT_EXC, solo:true, full:true, sound:true, gray:false, rating:"g", score:10};
+const defaults = {secs:60, count:20, poses:["dynamic_pose","action","fighting_stance","jumping"], inc:"", exc:DEFAULT_EXC, solo:true, full:true, sound:true, gray:false, score:10, srcs:["danbooru","safebooru"], gen:true, sens:false};
 let S = {...defaults};
-try { Object.assign(S, JSON.parse(localStorage.getItem("gestureSettings") || "{}")); } catch(e) {}
-const save = () => { try { localStorage.setItem("gestureSettings", JSON.stringify(S)); } catch(e) {} };
+try {
+  const saved = JSON.parse(localStorage.getItem("gestureSettings") || "{}");
+  if (saved.rating && saved.gen === undefined) { saved.gen = true; saved.sens = saved.rating === "gs"; }  // older settings
+  Object.assign(S, saved);
+} catch (e) {}
+const save = () => { try { localStorage.setItem("gestureSettings", JSON.stringify(S)); } catch (e) {} };
 
 function chips(el, items, isOn, onClick) {
   el.innerHTML = "";
@@ -160,66 +183,135 @@ function renderSetup() {
 }
 $("custom").value = TIMES.some(t => t[0] === S.secs) ? "" : S.secs;
 $("inc").value = S.inc; $("exc").value = S.exc; $("solo").checked = S.solo; $("full").checked = S.full;
-$("sound").checked = S.sound; $("gray").checked = S.gray; $("rating").value = S.rating; $("score").value = S.score;
+$("sound").checked = S.sound; $("gray").checked = S.gray; $("score").value = S.score;
+$("r_g").checked = S.gen; $("r_s").checked = S.sens;
+for (const id of SRC_IDS) $("s_" + id).checked = S.srcs.includes(id);
 renderSetup();
 
 const tagList = s => s.split(",").map(t => t.trim().toLowerCase().replace(/\s+/g, "_")).filter(Boolean);
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const words = s => String(s || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-// ---------- fetching ----------
-let maxTags = 6, queue = [], seen = new Set(), refilling = null, cfg = null;
+// ---------- sources ----------
+// Each returns normalized posts: {key, src, rating:"g"|"s"|"x", score, tags:Set, urls:[], thumb, page, credit, loose}
+let cfg = null, danMax = 6;
+
+function animeWanted() {          // tags in priority order (Danbooru may only accept the first few)
+  const inc = shuffle([...cfg.inc]), w = [];
+  if (cfg.poses.length) w.push(pick(cfg.poses));
+  if (inc.length) w.push(inc.shift());
+  return { w, rest: inc };
+}
+
+async function searchDanbooru() {
+  const { w, rest } = animeWanted();
+  w.push("rating:" + cfg.ratings.join(","), ...rest);
+  if (cfg.full) w.push("full_body");
+  if (cfg.solo) w.push("solo");
+  for (;;) {
+    const r = await fetch("https://danbooru.donmai.us/posts.json?limit=100&random=true&tags=" + enc(w.slice(0, danMax).join(" ")));
+    if (r.status === 422 && danMax > 1) { danMax--; continue; }   // over the anonymous tag limit
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((data && (data.message || data.error)) || "Danbooru answered " + r.status);
+    return (Array.isArray(data) ? data : [])
+      .filter(p => !p.is_deleted && !p.is_banned && IMG_EXT.has(String(p.file_ext).toLowerCase()))
+      .map(p => ({ key: "d" + p.id, src: "danbooru", rating: p.rating, score: p.score || 0,
+        tags: new Set(String(p.tag_string || "").split(" ")), urls: [p.large_file_url, p.file_url],
+        thumb: p.preview_file_url || p.large_file_url, page: "https://danbooru.donmai.us/posts/" + p.id, credit: "Danbooru #" + p.id }));
+  }
+}
+
+const SB_RATING = { general: "g", safe: "g", sensitive: "s" };   // questionable/explicit are dropped
+async function searchSafebooru() {
+  const { w, rest } = animeWanted();
+  w.push(...rest);
+  if (cfg.full) w.push("full_body");
+  if (cfg.solo) w.push("solo");
+  w.push(...cfg.exc.map(t => "-" + t), "sort:random");
+  const r = await fetch("https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=100&tags=" + enc(w.join(" ")));
+  if (!r.ok) throw new Error("Safebooru answered " + r.status);
+  const txt = (await r.text()).trim();
+  let data = txt ? JSON.parse(txt) : [];
+  if (!Array.isArray(data)) data = data.post || [];
+  const base = "https://safebooru.org";
+  return data.filter(p => p.image && IMG_EXT.has(p.image.split(".").pop().toLowerCase())).map(p => {
+    const dir = p.directory, img = p.image, jpg = img.replace(/\.\w+$/, ".jpg");
+    const full = p.file_url || `${base}/images/${dir}/${img}`;
+    const sample = p.sample_url || (p.sample && p.sample !== "0" ? `${base}/samples/${dir}/sample_${jpg}` : "");
+    return { key: "s" + p.id, src: "safebooru", rating: SB_RATING[String(p.rating).toLowerCase()] || "x", score: Number(p.score) || 0,
+      tags: new Set(String(p.tags || "").trim().split(/\s+/)), urls: [sample, full],
+      thumb: p.preview_url || `${base}/thumbnails/${dir}/thumbnail_${jpg}`,
+      page: `${base}/index.php?page=post&s=view&id=${p.id}`, credit: "Safebooru #" + p.id };
+  });
+}
+
+const ovPages = {};
+function licenseName(p) {
+  const l = String(p.license || "").toLowerCase();
+  if (l === "cc0") return "CC0"; if (l === "pdm") return "Public domain";
+  return "CC " + l.toUpperCase() + (p.license_version ? " " + p.license_version : "");
+}
+async function searchOpenverse() {
+  const pose = cfg.poses.length ? pick(cfg.poses) : "";
+  const q = [pose ? PHOTO_WORDS[pose] || pose.replace(/_/g, " ") : "figure pose", ...cfg.inc.map(t => t.replace(/_/g, " "))].join(" ");
+  const page = 1 + Math.floor(Math.random() * Math.min(ovPages[q] || 1, 12));   // anonymous access reaches 12 pages of 20
+  const r = await fetch(`https://api.openverse.org/v1/images/?q=${enc(q)}&page_size=20&page=${page}&mature=false`);
+  if (!r.ok) throw new Error("Openverse answered " + r.status);
+  const d = await r.json();
+  ovPages[q] = d.page_count || 1;
+  return (d.results || []).filter(p => p.url && !p.mature).map(p => ({
+    key: "o" + p.id, src: "openverse", rating: "g", score: 0, loose: true,
+    tags: new Set([...(p.tags || []).flatMap(t => words(t.name)), ...words(p.title)]),
+    urls: [p.url], thumb: p.thumbnail || p.url, page: p.foreign_landing_url || p.url,
+    credit: `“${p.title || "Untitled"}” by ${p.creator || "unknown"}`, license: licenseName(p), licenseUrl: p.license_url }));
+}
+const SEARCH = { danbooru: searchDanbooru, safebooru: searchSafebooru, openverse: searchOpenverse };
 
 function requiredOk(p) {
-  const url = p.large_file_url || p.file_url;
-  if (!url || p.is_deleted || p.is_banned || !IMG_EXT.has((p.file_ext || "").toLowerCase())) return false;
+  if (!p.urls.some(Boolean)) return false;
   if (!cfg.ratings.includes(p.rating)) return false;
-  if ((p.score || 0) < cfg.score) return false;
-  const tags = new Set((p.tag_string || "").split(" "));
-  if (cfg.inc.some(t => !tags.has(t))) return false;
-  if (cfg.exc.some(t => tags.has(t))) return false;
-  if (cfg.solo && !tags.has("solo")) return false;
-  if (cfg.full && !tags.has("full_body")) return false;
-  if (cfg.poses.length && !cfg.poses.some(t => tags.has(t))) return false;
+  if (p.loose) return !cfg.exc.some(t => words(t.replace(/_/g, " ")).every(x => p.tags.has(x)));
+  if (p.score < cfg.score) return false;
+  const t = p.tags;
+  if (cfg.inc.some(x => !t.has(x)) || cfg.exc.some(x => t.has(x))) return false;
+  if ((cfg.solo && !t.has("solo")) || (cfg.full && !t.has("full_body"))) return false;
+  if (cfg.poses.length && !cfg.poses.some(x => t.has(x))) return false;
   return true;
 }
 
-async function search() {
-  const inc = [...cfg.inc].sort(() => Math.random() - .5);
-  const wanted = [];
-  if (cfg.poses.length) wanted.push(pick(cfg.poses));
-  if (inc.length) wanted.push(inc.shift());
-  wanted.push(cfg.ratings.length === 1 ? "rating:g" : "rating:g,s");
-  wanted.push(...inc);
-  if (cfg.full) wanted.push("full_body");
-  if (cfg.solo) wanted.push("solo");
-  for (;;) {
-    const tags = wanted.slice(0, maxTags).join(" ");
-    const r = await fetch("https://danbooru.donmai.us/posts.json?limit=100&random=true&tags=" + encodeURIComponent(tags));
-    if (r.status === 422 && maxTags > 1) { maxTags--; continue; }  // over the account's tag limit
-    const data = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((data && (data.message || data.error)) || ("Danbooru answered " + r.status));
-    return Array.isArray(data) ? data : [];
-  }
-}
+// ---------- queue ----------
+let queue = [], seen = new Set(), refilling = null, active = [], srcErrors = {}, lastError = null;
 
 function refill() {
   if (refilling) return refilling;
   refilling = (async () => {
-    for (let tries = 0; queue.length < 5 && tries < 8; tries++) {
-      for (const p of await search()) if (!seen.has(p.id) && requiredOk(p)) { seen.add(p.id); queue.push(p); }
+    for (let tries = 0; queue.length < 6 && tries < 10 && active.length; tries++) {
+      const src = pick(active);
+      try {
+        const got = (await SEARCH[src]()).filter(p => !seen.has(p.key) && requiredOk(p));
+        got.forEach(p => seen.add(p.key));
+        queue.push(...got); shuffle(queue);
+        srcErrors[src] = 0;
+      } catch (e) {
+        console.warn("[gesture]", src, e);
+        lastError = e;
+        if (++srcErrors[src] >= 2) active = active.filter(s => s !== src);   // give up on this source for the session
+      }
     }
   })().finally(() => { refilling = null; });
   return refilling;
 }
-// Ways to load a Danbooru image; the first one that works is remembered and tried first.
+
+// Ways to load an image; the one that works is remembered per source.
 const METHODS = [
-  u => [u, "no-referrer"],                          // direct, no referrer
-  u => [u, "strict-origin-when-cross-origin"],      // direct, normal referrer
-  u => ["https://wsrv.nl/?url=" + encodeURIComponent(u) + "&w=1600&we", "no-referrer"],  // via wsrv.nl image proxy
+  u => [u, "no-referrer"],
+  u => [u, "strict-origin-when-cross-origin"],
+  u => ["https://wsrv.nl/?url=" + enc(u) + "&w=1600&we", "no-referrer"],   // wsrv.nl image proxy
 ];
-let method = 0, fails = 0, lastFailUrl = "";
+const method = { danbooru: 0, safebooru: 0, openverse: 0 };
 function loadInto(img, u, m) { const [src, ref] = METHODS[m](u); img.referrerPolicy = ref; img.src = src; }
-function preload() { if (queue[0]) loadInto(new Image(), queue[0].large_file_url || queue[0].file_url, method); }
+function preload() { const p = queue[0]; if (p) loadInto(new Image(), p.urls.find(Boolean), method[p.src]); }
 
 // ---------- sound ----------
 let ac = null;
@@ -232,7 +324,7 @@ function beep(freq, dur, vol = .12) {
 }
 
 // ---------- session ----------
-let hist = [], cur = -1, remaining = 0, running = false, paused = false, lastT = 0, lastBeep = -1, loadToken = 0;
+let hist = [], cur = -1, remaining = 0, running = false, paused = false, lastT = 0, lastBeep = -1, loadToken = 0, fails = 0, lastFailUrl = "";
 
 function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 function hud() {
@@ -242,14 +334,20 @@ function hud() {
   $("count").textContent = (cur + 1) + (S.count ? " / " + S.count : "");
   $("bPause").textContent = paused ? "Resume" : "Pause";
 }
+function link(href, text) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = text; return a; }
 function message(title, text, href) {
   const m = $("msg"); m.innerHTML = "";
   if (!title) { m.classList.add("hide"); return; }
   const d = document.createElement("div"), b = document.createElement("b");
   b.textContent = title; d.appendChild(b); d.appendChild(document.createTextNode(text || ""));
-  if (href) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "test image"; a.style.color = "var(--acc)"; d.appendChild(a); }
-  m.appendChild(d);
-  m.classList.remove("hide");
+  if (href) { const a = link(href, "test image"); a.style.color = "var(--acc)"; d.appendChild(a); }
+  m.appendChild(d); m.classList.remove("hide");
+}
+function credit(p) {
+  const c = $("credit"); c.innerHTML = "";
+  c.appendChild(link(p.page, p.credit));
+  if (p.license) { c.appendChild(document.createTextNode(" · ")); c.appendChild(p.licenseUrl ? link(p.licenseUrl, p.license) : document.createTextNode(p.license)); }
+  c.title = c.textContent;
 }
 function tick(t) {
   if (!$("play").classList.contains("hide")) requestAnimationFrame(tick);
@@ -266,24 +364,22 @@ function show(p) {
   running = false; remaining = S.secs; lastBeep = -1;
   const token = ++loadToken, pic = $("pic");
   message("Loading…", "");
-  const urls = [p.large_file_url, p.file_url].filter((u, i, a) => u && a.indexOf(u) === i);
+  const urls = p.urls.filter((u, i, a) => u && a.indexOf(u) === i);
   const attempts = [];
-  for (let k = 0; k < METHODS.length; k++) for (const u of urls) attempts.push([u, (method + k) % METHODS.length]);
-  let i = 0, curM = method;
+  for (let k = 0; k < METHODS.length; k++) for (const u of urls) attempts.push([u, (method[p.src] + k) % METHODS.length]);
+  let i = 0, curM = 0;
   const tryNext = () => {
-    if (i >= attempts.length) {                     // every way failed for this post
+    if (i >= attempts.length) {                     // every way failed for this image
       console.warn("[gesture] image failed every method:", urls);
       fails++; lastFailUrl = urls[0]; hist.splice(cur, 1); cur--;
-      if (fails >= 4) return blocked();
-      return next();
+      return fails >= 4 ? blocked() : next();
     }
     const [u, m] = attempts[i++]; curM = m; loadInto(pic, u, m);
   };
-  pic.onload = () => { if (token !== loadToken) return; method = curM; fails = 0; message(); running = true; };
-  pic.onerror = () => { if (token !== loadToken) return; console.warn("[gesture] image load failed, method", curM, pic.src); tryNext(); };
+  pic.onload = () => { if (token !== loadToken) return; method[p.src] = curM; fails = 0; message(); running = true; };
+  pic.onerror = () => { if (token !== loadToken) return; tryNext(); };
   tryNext();
-  $("src").href = "https://danbooru.donmai.us/posts/" + encodeURIComponent(p.id);
-  preload(); hud();
+  credit(p); preload(); hud();
 }
 
 async function next() {
@@ -292,16 +388,18 @@ async function next() {
   running = false;
   if (!queue.length) {
     message("Finding poses…", "");
-    try { await refill(); }
-    catch (e) { return message("Couldn't reach Danbooru", " " + e.message + ". Check your connection, then press ▶ to retry."); }
-    if (!queue.length) return message("No matches", " Nothing matched these filters. Try fewer tags, a lower minimum score, or more poses. Press Esc for settings.");
+    await refill();
+    if (!queue.length) {
+      if (!active.length) return message("Couldn't reach the image sites", " " + (lastError ? lastError.message : "") + ". Check your connection or ad blocker, then press ▶ to retry.");
+      return message("No matches", " Nothing matched these filters. Try fewer tags, a lower minimum score, more poses or more sources. Press Esc for settings.");
+    }
   }
   hist.push(queue.shift()); cur = hist.length - 1; show(hist[cur]);
-  refill().catch(() => {});
+  refill();
 }
 function blocked() {
   running = false;
-  message("Images won't load", " Danbooru's search works, but its pictures were refused by every loading method. An ad/tracker blocker or your network may be blocking Danbooru's image server. Try disabling the blocker for this site, or open this ", lastFailUrl);
+  message("Images won't load", " The searches work, but the pictures were refused by every loading method. An ad/tracker blocker or your network may be blocking the image servers. Try disabling the blocker for this site, or open this ", lastFailUrl);
 }
 function prev() { if (cur > 0) { cur--; show(hist[cur]); } }
 
@@ -309,12 +407,20 @@ function start() {
   const c = parseInt($("custom").value, 10);
   if (c >= 5) S.secs = c;
   Object.assign(S, { inc: $("inc").value, exc: $("exc").value, solo: $("solo").checked, full: $("full").checked,
-    sound: $("sound").checked, gray: $("gray").checked, rating: $("rating").value, score: Math.max(0, parseInt($("score").value, 10) || 0) });
+    sound: $("sound").checked, gray: $("gray").checked, score: Math.max(0, parseInt($("score").value, 10) || 0),
+    gen: $("r_g").checked, sens: $("r_s").checked, srcs: SRC_IDS.filter(id => $("s_" + id).checked) });
   save();
-  cfg = { inc: tagList(S.inc), exc: tagList(S.exc), poses: [...S.poses], solo: S.solo, full: S.full,
-    ratings: S.rating === "gs" ? ["g", "s"] : ["g"], score: S.score };
+  const ratings = [S.gen && "g", S.sens && "s"].filter(Boolean);
+  active = S.srcs.filter(s => s !== "openverse" || S.gen);   // photos are General-rated
+  const err = !ratings.length ? "Pick at least one content rating."
+    : !S.srcs.length ? "Pick at least one source."
+    : !active.length ? "Openverse photos are General-rated: turn on General, or add an anime source." : "";
+  $("err").textContent = err;
+  if (err) return;
+  cfg = { inc: tagList(S.inc), exc: tagList(S.exc), poses: [...S.poses], solo: S.solo, full: S.full, ratings, score: S.score };
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
-  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0;
+  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0; lastError = null; danMax = 6;
+  srcErrors = Object.fromEntries(SRC_IDS.map(s => [s, 0]));
   setToggle("bGray", S.gray); setToggle("bFlip", false);
   $("setup").classList.add("hide"); $("done").classList.add("hide"); $("play").classList.remove("hide");
   lastT = performance.now(); requestAnimationFrame(tick);
@@ -324,12 +430,12 @@ function finish() {
   running = false; ++loadToken;
   $("play").classList.add("hide"); $("done").classList.remove("hide");
   const shown = hist.slice(0, cur + 1);
-  $("sum").textContent = shown.length + " pose" + (shown.length === 1 ? "" : "s") + " at " + fmt(S.secs) + " each. Click any to open its Danbooru page.";
+  $("sum").textContent = shown.length + " pose" + (shown.length === 1 ? "" : "s") + " at " + fmt(S.secs) + " each. Click any to open its source page.";
   const box = $("thumbs"); box.innerHTML = "";
   for (const p of shown) {
-    const a = document.createElement("a"), im = document.createElement("img");
-    a.href = "https://danbooru.donmai.us/posts/" + encodeURIComponent(p.id); a.target = "_blank"; a.rel = "noopener";
-    im.loading = "lazy"; im.alt = "Pose " + p.id; loadInto(im, p.preview_file_url || p.large_file_url, method);
+    const a = link(p.page, ""), im = document.createElement("img");
+    a.title = p.credit + (p.license ? " · " + p.license : "");
+    im.loading = "lazy"; im.alt = p.credit; loadInto(im, p.thumb, method[p.src]);
     a.appendChild(im); box.appendChild(a);
   }
 }
@@ -341,7 +447,7 @@ const toggle = id => setToggle(id, $(id).getAttribute("aria-pressed") !== "true"
 
 $("go").onclick = start;
 $("again").onclick = () => { $("done").classList.add("hide"); $("setup").classList.remove("hide"); renderSetup(); };
-$("bNext").onclick = () => next();
+$("bNext").onclick = () => { if (!active.length) active = S.srcs.filter(s => s !== "openverse" || S.gen); next(); };
 $("bPrev").onclick = prev;
 $("bPause").onclick = () => { paused = !paused; hud(); };
 $("bFlip").onclick = () => toggle("bFlip");
@@ -351,7 +457,7 @@ document.addEventListener("keydown", e => {
   if ($("play").classList.contains("hide")) return;
   const k = e.key;
   if (k === " ") { e.preventDefault(); paused = !paused; hud(); }
-  else if (k === "ArrowRight") next();
+  else if (k === "ArrowRight") $("bNext").click();
   else if (k === "ArrowLeft") prev();
   else if (k === "f" || k === "F") toggle("bFlip");
   else if (k === "g" || k === "G") toggle("bGray");
