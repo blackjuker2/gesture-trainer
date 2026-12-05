@@ -8,7 +8,11 @@ Timed gesture-drawing practice with random pose references from Danbooru.
 - When the timer hits 0 it moves to the next image
 - Keys: `Space` pause · `→` skip · `←` previous · `F` flip · `G` grayscale · `Esc` end
 
-## Run
+## Use it
+
+**Online:** https://blackjuker2.github.io/gesture-trainer/ (nothing to install)
+
+## Run locally (optional)
 
 Needs Python 3.8+ only (standard library, nothing to install).
 
@@ -16,7 +20,7 @@ Needs Python 3.8+ only (standard library, nothing to install).
 2. Run `python gesture_trainer.py`
 3. The app opens at http://127.0.0.1:8765 (reachable only from your own PC)
 
-It runs as a small local server because browsers won't let a plain web page load Danbooru's API and images directly.
+The local version proxies Danbooru through a small server, which helps if your network or browser blocks direct requests to Danbooru.
 
 ### Optional: Danbooru account
 
