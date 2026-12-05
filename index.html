@@ -2,144 +2,251 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gesture Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE quiet studio, out of the way while you draw
-   IDEA a figure-drawing class timer: model on the stand, clock on the wall
-   PICTURE the reference image itself, as large as the screen allows
-   COLOUR charcoal ground, paper white, one vermilion accent for time
-   TYPE system UI, big tabular timer */
-:root{color-scheme:dark;--bg:#151517;--panel:#1f1f23;--line:#33333a;--ink:#ecebe6;--dim:#9a99a0;--acc:#ff5a36}
+/* Idea: an animator's sketch sheet. Cool paper, graphite type, the light-blue
+   erasable "construction" pencil as the one colour; red only for the last seconds.
+   Player is a dark viewing surface so the reference reads clearly. */
+:root{
+  --paper:#f6f7f9;--sheet:#ffffff;--ink:#1f2329;--soft:#5d6470;--rule:#dde1e7;
+  --blue:#2c5cf6;--wash:#e3eaff;--red:#e5484d;--ok:#1f2329;
+  --shadow:0 1px 2px rgba(31,35,41,.06),0 8px 24px rgba(31,35,41,.06);
+  --font:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--paper:#16181c;--sheet:#1e2126;--ink:#eceef1;--soft:#9aa1ad;--rule:#2f333a;--blue:#7d9bff;--wash:#24304f;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--font);overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-a{color:inherit}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .hide{display:none!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 
 <style>
-#setup{max-width:880px;margin:0 auto;padding:clamp(24px,4vw,56px) 18px 60px}
-h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 6px;letter-spacing:-.02em}
-.sub{color:var(--dim);margin:0 0 28px}
-fieldset{border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px;margin:0 0 18px;background:var(--panel)}
-legend{padding:0 8px;font-weight:650}
-.row{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 15px;min-height:44px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-label.f{display:block;margin:14px 0 6px;color:var(--dim);font-size:14px}
-input[type=text],input[type=number]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:4px 16px}
-.chk{display:flex;align-items:center;gap:10px;min-height:44px}
-.chk input{width:20px;height:20px;accent-color:var(--acc);flex:none}
-.opt{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
-.opt:first-of-type{border-top:0;padding-top:0}
-.opt input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--acc)}
-.opt span{font-weight:600}.opt small{grid-column:2;color:var(--dim);font-size:13px}
-.hint{color:var(--dim);font-size:13px;margin:6px 0 0}
-#err{color:var(--acc);margin:14px 0 0;min-height:1.5em}
-#go{display:block;width:100%;margin-top:8px;padding:16px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:19px;font-weight:700}
-.keys{color:var(--dim);font-size:13px;margin-top:16px;text-align:center}
-kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
+#setup{max-width:1160px;margin:0 auto;padding:clamp(20px,4vw,48px) clamp(16px,4vw,40px) 120px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px;padding-bottom:clamp(20px,3vw,36px);border-bottom:1px solid var(--rule);margin-bottom:clamp(20px,3vw,36px)}
+.hero h1{font-size:clamp(40px,7vw,76px);line-height:.95;letter-spacing:-.035em;font-weight:800;margin:0 0 14px}
+.hero p{margin:0;color:var(--soft);font-size:clamp(16px,1.6vw,18px);max-width:46ch}
+.sketch{width:clamp(120px,18vw,200px);height:auto;color:var(--blue)}
+.sketch path,.sketch ellipse{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s cubic-bezier(.6,.1,.3,1) forwards}
+.sketch .s2{animation-delay:.35s}.sketch .s3{animation-delay:.6s}.sketch .s4{animation-delay:.8s}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.sketch{position:absolute;right:16px;top:18px;width:92px;opacity:.9}.hero{position:relative;padding-right:96px}}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
 </style>
 <main id="setup">
-  <h1>Gesture Trainer</h1>
-  <p class="sub">Random poses from anime boards and real photos, one at a time, on a timer.</p>
-
-  <fieldset><legend>Time per pose</legend>
-    <div class="row" id="times"></div>
-    <label class="f" for="custom">Custom (seconds)</label>
-    <input type="number" id="custom" min="5" max="3600" step="5" placeholder="e.g. 45">
-  </fieldset>
-
-  <fieldset><legend>Session length</legend>
-    <div class="row" id="counts"></div>
-  </fieldset>
-
-  <fieldset><legend>Sources</legend>
-    <label class="opt"><input type="checkbox" id="s_danbooru"><span>Danbooru</span><small>Anime art. Largest tag database, best pose tags.</small></label>
-    <label class="opt"><input type="checkbox" id="s_safebooru"><span>Safebooru</span><small>Anime art, safe-for-work site. Same style of tags.</small></label>
-    <label class="opt"><input type="checkbox" id="s_openverse"><span>Openverse photos</span><small>Free-licensed photos of real people. Uses your pose and "include" words as a search; the tag-only filters don't apply. Credit shown under each photo.</small></label>
-  </fieldset>
-
-  <fieldset><legend>Content rating</legend>
-    <label class="opt"><input type="checkbox" id="r_g"><span>General</span><small>No sexual content. Photos always count as General (mature photos are excluded).</small></label>
-    <label class="opt"><input type="checkbox" id="r_s"><span>Sensitive</span><small>Mildly suggestive anime art: swimsuits, revealing outfits, fanservice poses.</small></label>
-  </fieldset>
-
-  <fieldset><legend>Pose tags</legend>
-    <div class="row" id="poses"></div>
-    <p class="hint">Each image matches one of the selected poses (picked at random per batch). Select none for any pose.</p>
-  </fieldset>
-
-  <fieldset><legend>Filters</legend>
-    <label class="f" for="inc">Must include tags (comma separated)</label>
-    <input type="text" id="inc" placeholder="e.g. 1girl, sword, long hair" autocomplete="off">
-    <label class="f" for="exc">Exclude tags (comma separated)</label>
-    <input type="text" id="exc" autocomplete="off">
-    <div class="grid" style="margin-top:10px">
-      <label class="chk"><input type="checkbox" id="solo"> Single figure (solo)</label>
-      <label class="chk"><input type="checkbox" id="full"> Full body only</label>
-      <label class="chk"><input type="checkbox" id="sound"> Sound cues</label>
-      <label class="chk"><input type="checkbox" id="gray"> Start in grayscale</label>
+  <header class="hero">
+    <div>
+      <h1>Gesture Trainer</h1>
+      <p>Timed pose references for gesture drawing. Pick your poses and timer, then draw: a new pose comes up each time the clock runs out.</p>
     </div>
-    <label class="f" for="score">Minimum score (anime sources)</label>
-    <input type="number" id="score" min="0" step="5" style="max-width:220px">
-    <p class="hint">Tags use Danbooru names; spaces become underscores. A higher minimum score gives better-known, usually cleaner art, but fewer matches.</p>
-  </fieldset>
+    <svg class="sketch" viewBox="0 0 120 150" aria-hidden="true">
+      <ellipse pathLength="1" cx="66" cy="20" rx="11" ry="13" stroke-width="3"/>
+      <path class="s2" pathLength="1" d="M62 34 C48 58 46 82 60 98 C70 110 64 128 50 144" stroke-width="4"/>
+      <path class="s3" pathLength="1" d="M58 46 C74 44 92 34 108 14 M57 50 C42 62 30 68 12 66" stroke-width="3"/>
+      <path class="s4" pathLength="1" d="M60 98 C80 108 92 124 98 146 M58 100 C46 110 40 122 30 132" stroke-width="3"/>
+    </svg>
+  </header>
 
-  <p id="err" role="alert"></p>
-  <button id="go">Start session</button>
-  <p class="keys"><kbd>Space</kbd> pause · <kbd>→</kbd> skip · <kbd>←</kbd> previous · <kbd>F</kbd> flip · <kbd>G</kbd> grayscale · <kbd>Esc</kbd> end</p>
+  <div class="layout">
+  <div>
+<style>
+.sec{padding:0 0 clamp(26px,3vw,34px);margin:0 0 clamp(26px,3vw,34px);border-bottom:1px solid var(--rule)}
+.sec:last-child{border-bottom:0}
+.sec h2{font-size:21px;line-height:1.2;letter-spacing:-.01em;margin:0 0 4px}
+.sec>p{margin:0 0 16px;color:var(--soft);font-size:15px}
+.field{margin-top:18px}.field:first-of-type{margin-top:0}
+.lab{display:block;font-weight:600;font-size:15px;margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.chip{min-height:42px;padding:8px 14px;border:1px solid var(--rule);background:var(--sheet);border-radius:8px;font-size:15px;font-weight:500;transition:background .12s,border-color .12s}
+.seg button:hover,.chip:hover{border-color:var(--soft)}
+.seg button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--wash);border-color:var(--blue);color:var(--blue);font-weight:650}
+.inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--soft);font-size:15px}
+.num{width:96px;min-height:42px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--sheet);font-size:16px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.two .field{margin-top:0}
+.link{border:0;background:none;padding:6px 2px;min-height:36px;color:var(--blue);font-weight:600;font-size:15px}
+.link:hover{text-decoration:underline}
+@media(max-width:600px){.two{grid-template-columns:1fr}}
+</style>
+    <section class="sec">
+      <h2>Session</h2>
+      <p>How long you get for each pose, and how many poses in a row.</p>
+      <div class="field"><span class="lab" id="lt">Time per pose</span>
+        <div class="seg" id="times" role="group" aria-labelledby="lt"></div>
+        <label class="inline">or custom <input class="num" type="number" id="custom" min="5" max="3600" step="5" placeholder="sec"> seconds</label>
+      </div>
+      <div class="field"><span class="lab" id="lc">Number of poses</span>
+        <div class="seg" id="counts" role="group" aria-labelledby="lc"></div>
+      </div>
+    </section>
+
+<style>
+.dd{position:relative}
+.ddb{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--sheet);text-align:left;font-size:16px}
+.ddb:hover{border-color:var(--soft)}
+.ddb[aria-expanded=true]{border-color:var(--blue)}
+.ddb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddb svg{flex:none;width:16px;height:16px;transition:transform .15s}
+.ddb[aria-expanded=true] svg{transform:rotate(180deg)}
+.menu{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:var(--sheet);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--shadow);padding:6px;max-height:min(70vh,420px);overflow:auto}
+.opt{display:grid;grid-template-columns:22px 1fr;gap:2px 10px;padding:10px;border-radius:7px;cursor:pointer;align-items:start}
+.opt:hover,.opt.act{background:var(--wash)}
+.opt b{font-weight:600}.opt small{grid-column:2;color:var(--soft);font-size:13.5px;line-height:1.4}
+.tick{width:20px;height:20px;margin-top:2px;border:1.5px solid var(--soft);display:grid;place-items:center}
+.tick.box{border-radius:5px}.tick.dot{border-radius:50%}
+.opt[aria-checked=true] .tick{border-color:var(--blue);background:var(--blue)}
+.opt[aria-checked=true] .tick::after{content:"";width:8px;height:8px;background:#fff;border-radius:2px}
+.opt[aria-checked=true] .tick.dot::after{border-radius:50%}
+.note{margin:8px 0 0;font-size:13.5px;color:var(--soft)}
+</style>
+    <section class="sec">
+      <h2>Images</h2>
+      <p>Where poses come from, and what content is allowed.</p>
+      <div class="two">
+        <div class="field"><span class="lab" id="lsrc">Sources</span>
+          <div class="dd" id="ddSrc"></div></div>
+        <div class="field"><span class="lab" id="lrat">Content rating</span>
+          <div class="dd" id="ddRat"></div></div>
+      </div>
+      <p class="note" id="srcNote"></p>
+    </section>
+
+    <section class="sec">
+      <h2>Poses</h2>
+      <p>Each image shows one of the poses you select. Select none to allow any pose.</p>
+      <div class="seg" id="poses" role="group" aria-label="Pose tags"></div>
+      <div class="inline" style="gap:16px"><button type="button" class="link" id="poseAll">Select all</button><button type="button" class="link" id="poseNone">Clear</button></div>
+    </section>
+
+<style>
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:48px;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--sheet);cursor:text}
+.tags:focus-within{border-color:var(--blue)}
+.tag{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:6px;background:var(--wash);color:var(--blue);font-size:14.5px;font-weight:550}
+.tag button{border:0;background:none;color:inherit;width:26px;height:26px;border-radius:5px;display:grid;place-items:center;font-size:17px;line-height:1}
+.tag button:hover{background:rgba(44,92,246,.15)}
+.tags input{flex:1 0 120px;border:0;outline:0;background:transparent;min-height:34px;font-size:16px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--rule);cursor:pointer}
+.sw:first-of-type{border-top:0}
+.sw small{display:block;color:var(--soft);font-size:13.5px}
+.sw input{appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:var(--rule);position:relative;cursor:pointer;transition:background .15s;margin:0}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.sw input:checked{background:var(--blue)}.sw input:checked::after{transform:translateX(18px)}
+</style>
+    <section class="sec">
+      <h2>Filters</h2>
+      <p>Type a tag and press Enter. Tags use Danbooru names, like <i>long hair</i> or <i>sword</i>.</p>
+      <div class="two">
+        <div class="field"><label class="lab" for="incIn">Must include</label><div class="tags" id="incBox"><input id="incIn" autocomplete="off" placeholder="Add tag"></div></div>
+        <div class="field"><label class="lab" for="excIn">Leave out</label><div class="tags" id="excBox"><input id="excIn" autocomplete="off" placeholder="Add tag"></div></div>
+      </div>
+      <div class="field">
+        <label class="sw"><span>One figure only<small>Skip images with several characters.</small></span><input type="checkbox" id="solo"></label>
+        <label class="sw"><span>Full body only<small>The whole figure is in frame, head to feet.</small></span><input type="checkbox" id="full"></label>
+        <label class="sw"><span>Minimum score<small>Anime sources only. Higher means better-known art, but fewer matches.</small></span><input class="num" type="number" id="score" min="0" step="5" style="appearance:auto;width:96px;height:auto;border-radius:8px;background:var(--sheet)"></label>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>While drawing</h2>
+      <label class="sw"><span>Sound cues<small>Ticks in the last 3 seconds, a chime on each new pose.</small></span><input type="checkbox" id="sound"></label>
+      <label class="sw"><span>Start in grayscale<small>Hides colour so you see values and shapes. Toggle anytime with G.</small></span><input type="checkbox" id="gray"></label>
+    </section>
+  </div>
+
+<style>
+aside{position:sticky;top:24px;background:var(--sheet);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);padding:22px}
+.total{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.total small{font-size:16px;font-weight:500;letter-spacing:0;color:var(--soft);margin-left:6px}
+.sum{margin:14px 0 18px;padding:0;list-style:none;font-size:15px}
+.sum li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--rule)}
+.sum li span:first-child{color:var(--soft)}.sum li span:last-child{text-align:right;font-weight:550}
+#go{width:100%;min-height:54px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-size:18px;font-weight:700}
+#go:hover{filter:brightness(1.07)}
+#err{color:var(--red);font-size:14.5px;margin:10px 0 0;min-height:0}
+.keys{margin:18px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13.5px;color:var(--soft)}
+kbd{font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);border:1px solid var(--rule);border-bottom-width:2px;border-radius:5px;padding:1px 7px;justify-self:start;background:var(--paper)}
+@media(max-width:900px){
+  aside{position:fixed;left:0;right:0;bottom:0;top:auto;border-radius:14px 14px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;z-index:30}
+  .total{font-size:28px}.sum,.keys,.hed{display:none}
+  #go{grid-row:1/span 2;grid-column:2}#err{grid-column:1/-1}
+}
+</style>
+  <aside aria-label="Session summary">
+    <div class="total" id="total"></div>
+    <ul class="sum" id="sum"></ul>
+    <button id="go">Start drawing</button>
+    <p id="err" role="alert"></p>
+    <div class="keys hed"><kbd>Space</kbd><span>Pause / resume</span><kbd>→</kbd><span>Skip pose</span><kbd>←</kbd><span>Previous pose</span><kbd>F</kbd><span>Flip image</span><kbd>G</kbd><span>Grayscale</span><kbd>Esc</kbd><span>End session</span></div>
+  </aside>
+  </div>
 </main>
 
 <style>
-#play{position:fixed;inset:0;display:grid;grid-template-rows:4px 1fr auto;background:#0c0c0d}
-#bar{height:4px;background:var(--acc);width:100%;transform-origin:left;transform:scaleX(1)}
-#stage{position:relative;display:grid;place-items:center;overflow:hidden}
-#pic{max-width:100%;max-height:100%;object-fit:contain;transition:filter .2s}
+#play{position:fixed;inset:0;display:grid;grid-template-rows:3px 1fr auto;background:#121316;color:#eceef1}
+#bar{height:3px;background:#7d9bff;transform-origin:left;transform:scaleX(1)}
+#bar.low{background:var(--red)}
+#stage{position:relative;display:grid;place-items:center;overflow:hidden;padding:12px}
+#pic{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;transition:filter .2s}
 #pic.flip{transform:scaleX(-1)}#pic.gray{filter:grayscale(1)}
-#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--dim)}
-#msg b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
-#hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
-#clock{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px}
-#clock.low{color:var(--acc)}
-#count{color:var(--dim);font-variant-numeric:tabular-nums}
-#credit{flex:1 1 160px;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#credit a{color:var(--dim)}
-.hb{min-width:44px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent}
-.hb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-@media(max-width:600px){#clock{font-size:24px;min-width:76px}#credit{order:9;flex-basis:100%}}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#9aa1ad;background:#121316}
+#msg div{max-width:44ch}
+#msg b{display:block;color:#eceef1;font-size:22px;margin-bottom:8px}
+#msg a{color:#7d9bff}
+#pauseTag{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:rgba(18,19,22,.85);border:1px solid #2f333a;border-radius:999px;padding:6px 16px;font-weight:600}
+#hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 18px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#1a1c20;border-top:1px solid #2a2d33}
+#clock{font-size:34px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-width:92px}
+#clock.low{color:var(--red)}
+.meta{display:grid;line-height:1.35;font-size:14px;color:#9aa1ad}
+.meta b{color:#eceef1;font-weight:600;font-variant-numeric:tabular-nums}
+#credit{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#credit a{color:#9aa1ad}
+.ctl{display:flex;gap:6px}
+.ib{width:46px;height:46px;display:grid;place-items:center;border:1px solid #2f333a;border-radius:10px;background:transparent;color:#eceef1}
+.ib:hover{background:#24272c}
+.ib[aria-pressed=true]{background:#24304f;border-color:#7d9bff;color:#9db4ff}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib.main{width:54px;background:#eceef1;color:#121316;border-color:#eceef1}.ib.main:hover{background:#fff}
+@media(max-width:700px){#hud{grid-template-columns:auto minmax(0,1fr)}.ctl{grid-column:1/-1;justify-content:space-between}.ib{width:auto;flex:1}#clock{font-size:28px}}
 </style>
-<section id="play" class="hide">
+<section id="play" class="hide" aria-label="Drawing session">
   <div id="bar"></div>
-  <div id="stage"><img id="pic" alt="Pose reference" referrerpolicy="no-referrer"><div id="msg" class="hide"></div></div>
+  <div id="stage"><img id="pic" alt="Pose reference" referrerpolicy="no-referrer"><div id="msg" class="hide" role="status"></div><div id="pauseTag" class="hide">Paused</div></div>
   <div id="hud">
-    <span id="clock">0:00</span><span id="count"></span>
-    <span id="credit"></span>
-    <button class="hb" id="bPrev" title="Previous (←)">◀</button>
-    <button class="hb" id="bPause" title="Pause (Space)">Pause</button>
-    <button class="hb" id="bNext" title="Skip (→)">▶</button>
-    <button class="hb" id="bFlip" title="Flip (F)" aria-pressed="false">Flip</button>
-    <button class="hb" id="bGray" title="Grayscale (G)" aria-pressed="false">Gray</button>
-    <button class="hb" id="bEnd" title="End (Esc)">End</button>
+    <div id="clock">0:00</div>
+    <div class="meta"><span>Pose <b id="count"></b></span><span id="credit"></span></div>
+    <div class="ctl">
+      <button class="ib" id="bPrev" title="Previous pose (←)" aria-label="Previous pose"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="ib main" id="bPause" title="Pause (Space)" aria-label="Pause"><svg viewBox="0 0 24 24" id="pIcon"><path d="M9 6v12M15 6v12"/></svg></button>
+      <button class="ib" id="bNext" title="Skip pose (→)" aria-label="Skip pose"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+      <button class="ib" id="bFlip" title="Flip image (F)" aria-label="Flip image" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7L3 12l5 5M16 7l5 5-5 5"/></svg></button>
+      <button class="ib" id="bGray" title="Grayscale (G)" aria-label="Grayscale" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+      <button class="ib" id="bEnd" title="End session (Esc)" aria-label="End session"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </div>
 </section>
 
 <style>
-#done{max-width:1100px;margin:0 auto;padding:clamp(24px,4vw,56px) 18px 60px}
-#done h2{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px}
-#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:22px 0}
-#thumbs a{display:block;aspect-ratio:3/4;background:var(--panel);border-radius:10px;overflow:hidden}
-#thumbs img{width:100%;height:100%;object-fit:cover}
-#again{padding:14px 22px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;font-size:17px}
+#done{max-width:1160px;margin:0 auto;padding:clamp(24px,4vw,56px) clamp(16px,4vw,40px) 60px}
+#done h2{font-size:clamp(34px,5vw,56px);line-height:1;letter-spacing:-.03em;margin:0 0 10px}
+#doneSum{color:var(--soft);margin:0 0 22px}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:48px;padding:10px 20px;border-radius:10px;font-weight:650;border:1px solid var(--rule);background:var(--sheet)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+#thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:28px 0}
+#thumbs a{display:block;aspect-ratio:3/4;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+#thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 </style>
 <section id="done" class="hide">
-  <h2>Session finished</h2>
-  <p class="sub" id="sum"></p>
+  <h2 id="doneH">Nice work.</h2>
+  <p id="doneSum"></p>
+  <div class="acts"><button class="btn pri" id="again">Start another session</button><button class="btn" id="back">Change settings</button></div>
   <div id="thumbs"></div>
-  <button id="again">Back to settings</button>
 </section>
 
 <script>
@@ -147,63 +254,159 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12p
 const $ = id => document.getElementById(id);
 const enc = encodeURIComponent;
 const TIMES = [[30,"30 s"],[60,"1 min"],[120,"2 min"],[300,"5 min"],[600,"10 min"]];
-const COUNTS = [[5,"5"],[10,"10"],[20,"20"],[40,"40"],[0,"Unlimited"]];
-const POSES = [["dynamic_pose","Dynamic pose"],["action","Action"],["fighting_stance","Fighting stance"],["jumping","Jumping"],["running","Running"],["dancing","Dancing"],["midair","Midair"],["stretching","Stretching"],["contrapposto","Contrapposto"],["foreshortening","Foreshortening"],["from_below","From below"],["from_above","From above"],["kneeling","Kneeling"],["squatting","Squatting"],["sitting","Sitting"],["lying","Lying"],["arched_back","Arched back"],["leaning_forward","Leaning forward"],["looking_back","Looking back"],["outstretched_arms","Arms outstretched"]];
-// Photo search words for each pose tag (Openverse)
+const COUNTS = [[5,"5"],[10,"10"],[20,"20"],[40,"40"],[0,"No limit"]];
+const POSES = [["dynamic_pose","Dynamic pose"],["action","Action"],["fighting_stance","Fighting stance"],["jumping","Jumping"],["running","Running"],["dancing","Dancing"],["midair","Midair"],["stretching","Stretching"],["contrapposto","Contrapposto"],["foreshortening","Foreshortening"],["from_below","From below"],["from_above","From above"],["kneeling","Kneeling"],["squatting","Squatting"],["sitting","Sitting"],["lying","Lying down"],["arched_back","Arched back"],["leaning_forward","Leaning forward"],["looking_back","Looking back"],["outstretched_arms","Arms outstretched"]];
 const PHOTO_WORDS = {dynamic_pose:"dynamic pose",action:"action shot",fighting_stance:"martial arts",jumping:"jumping",running:"running athlete",dancing:"dancer",midair:"leap",stretching:"stretching",contrapposto:"standing model",foreshortening:"dynamic pose",from_below:"low angle person",from_above:"from above person",kneeling:"kneeling",squatting:"squatting",sitting:"sitting person",lying:"lying down person",arched_back:"backbend",leaning_forward:"leaning forward",looking_back:"looking over shoulder",outstretched_arms:"arms outstretched"};
+const SRCS = [
+  ["danbooru","Danbooru","Anime art. The biggest tag database, best for pose tags."],
+  ["safebooru","Safebooru","Anime art from a safe-for-work site, with the same kind of tags."],
+  ["openverse","Openverse photos","Free-licensed photos of real people. Searches by your pose and include words; tag-only filters don't apply."]];
+const RATINGS = [
+  ["g","General","No sexual content."],
+  ["gs","General and sensitive","Adds mildly suggestive anime art: swimsuits, revealing outfits, fanservice poses."],
+  ["s","Sensitive only","Only the mildly suggestive anime art. Photos aren't included."]];
 const DEFAULT_EXC = "comic, multiple_views, 4koma, chibi, text_focus, character_sheet";
 const IMG_EXT = new Set(["jpg","jpeg","png","webp","gif"]);
-const SRC_IDS = ["danbooru", "safebooru", "openverse"];
+const SRC_IDS = SRCS.map(s => s[0]);
 
 const defaults = {secs:60, count:20, poses:["dynamic_pose","action","fighting_stance","jumping"], inc:"", exc:DEFAULT_EXC, solo:true, full:true, sound:true, gray:false, score:10, srcs:["danbooru","safebooru"], gen:true, sens:false};
 let S = {...defaults};
 try {
   const saved = JSON.parse(localStorage.getItem("gestureSettings") || "{}");
-  if (saved.rating && saved.gen === undefined) { saved.gen = true; saved.sens = saved.rating === "gs"; }  // older settings
+  if (saved.rating && saved.gen === undefined) { saved.gen = true; saved.sens = saved.rating === "gs"; }
   Object.assign(S, saved);
 } catch (e) {}
 const save = () => { try { localStorage.setItem("gestureSettings", JSON.stringify(S)); } catch (e) {} };
-
-function chips(el, items, isOn, onClick) {
-  el.innerHTML = "";
-  for (const [v, label] of items) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip"; b.textContent = label;
-    b.setAttribute("aria-pressed", isOn(v));
-    b.onclick = () => { onClick(v); renderSetup(); save(); };
-    el.appendChild(b);
-  }
-}
-function renderSetup() {
-  chips($("times"), TIMES, v => S.secs === v, v => { S.secs = v; $("custom").value = ""; });
-  chips($("counts"), COUNTS, v => S.count === v, v => { S.count = v; });
-  chips($("poses"), POSES, v => S.poses.includes(v), v => {
-    S.poses = S.poses.includes(v) ? S.poses.filter(x => x !== v) : [...S.poses, v];
-  });
-}
-$("custom").value = TIMES.some(t => t[0] === S.secs) ? "" : S.secs;
-$("inc").value = S.inc; $("exc").value = S.exc; $("solo").checked = S.solo; $("full").checked = S.full;
-$("sound").checked = S.sound; $("gray").checked = S.gray; $("score").value = S.score;
-$("r_g").checked = S.gen; $("r_s").checked = S.sens;
-for (const id of SRC_IDS) $("s_" + id).checked = S.srcs.includes(id);
-renderSetup();
-
-const tagList = s => s.split(",").map(t => t.trim().toLowerCase().replace(/\s+/g, "_")).filter(Boolean);
+const ratingKey = () => S.gen && S.sens ? "gs" : S.sens ? "s" : "g";
+const tagList = s => String(s).split(",").map(t => t.trim().toLowerCase().replace(/\s+/g, "_")).filter(Boolean);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const words = s => String(s || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); for (const k of [].concat(kids)) e.append(k); return e; };
+const fmtDur = s => s >= 3600 ? (Math.floor(s / 3600) + " h " + (Math.round(s % 3600 / 60) ? Math.round(s % 3600 / 60) + " min" : "")).trim() : s >= 60 ? Math.round(s / 60) + " min" : s + " s";
+
+// ---------- setup UI ----------
+function seg(box, items, isOn, onClick) {
+  box.innerHTML = "";
+  for (const [v, label] of items) {
+    const b = el("button", { type: "button", textContent: label });
+    b.setAttribute("aria-pressed", isOn(v));
+    b.onclick = () => { onClick(v); renderSetup(); save(); };
+    box.append(b);
+  }
+}
+
+// Dropdown: multi (checkboxes) or single (radio)
+function dropdown(root, labelId, items, isOn, onPick, multi) {
+  const chev = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l4 4 4-4"/></svg>';
+  const btn = el("button", { type: "button", className: "ddb" });
+  btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-labelledby", labelId + " " + root.id + "v");
+  const val = el("span", { id: root.id + "v" }); btn.append(val); btn.insertAdjacentHTML("beforeend", chev);
+  const menu = el("div", { className: "menu hide", tabIndex: -1 });
+  menu.setAttribute("role", "listbox"); if (multi) menu.setAttribute("aria-multiselectable", "true");
+  root.append(btn, menu);
+  let act = 0;
+  const opts = items.map(([v, name, desc], i) => {
+    const o = el("div", { className: "opt", id: root.id + "o" + i }, [el("span", { className: "tick " + (multi ? "box" : "dot") }), el("b", { textContent: name }), el("small", { textContent: desc })]);
+    o.setAttribute("role", "option");
+    o.onclick = () => { onPick(v); sync(); if (!multi) close(true); };
+    o.onmousemove = () => { act = i; paint(); };
+    menu.append(o); return o;
+  });
+  function paint() { opts.forEach((o, i) => o.classList.toggle("act", i === act)); menu.setAttribute("aria-activedescendant", opts[act].id); }
+  function sync() {
+    items.forEach(([v], i) => opts[i].setAttribute("aria-checked", isOn(v)));
+    const names = items.filter(([v]) => isOn(v)).map(x => x[1]);
+    val.textContent = names.length ? names.join(", ") : "None selected";
+    renderSummary(); save();
+  }
+  function open() { menu.classList.remove("hide"); btn.setAttribute("aria-expanded", "true"); act = Math.max(0, items.findIndex(([v]) => isOn(v))); paint(); menu.focus(); }
+  function close(focus) { menu.classList.add("hide"); btn.setAttribute("aria-expanded", "false"); if (focus) btn.focus(); }
+  btn.onclick = () => menu.classList.contains("hide") ? open() : close();
+  btn.onkeydown = e => { if (e.key === "ArrowDown") { e.preventDefault(); open(); } };
+  menu.onkeydown = e => {
+    if (e.key === "ArrowDown") { act = Math.min(opts.length - 1, act + 1); paint(); }
+    else if (e.key === "ArrowUp") { act = Math.max(0, act - 1); paint(); }
+    else if (e.key === "Enter" || e.key === " ") opts[act].click();
+    else if (e.key === "Escape" || e.key === "Tab") { close(e.key === "Escape"); if (e.key === "Tab") return; }
+    else return;
+    e.preventDefault();
+  };
+  document.addEventListener("pointerdown", e => { if (!root.contains(e.target)) close(); });
+  sync();
+}
+
+// Tag input: Enter or comma adds, Backspace on empty removes last
+function tagInput(box, input, key) {
+  const render = () => {
+    box.querySelectorAll(".tag").forEach(t => t.remove());
+    for (const t of tagList(S[key])) {
+      const x = el("button", { type: "button", textContent: "×", title: "Remove " + t.replace(/_/g, " ") });
+      x.setAttribute("aria-label", "Remove " + t.replace(/_/g, " "));
+      x.onclick = e => { e.stopPropagation(); S[key] = tagList(S[key]).filter(y => y !== t).join(", "); render(); save(); renderSummary(); input.focus(); };
+      box.insertBefore(el("span", { className: "tag" }, [t.replace(/_/g, " "), x]), input);
+    }
+  };
+  const add = () => {
+    const nu = tagList(input.value); if (!nu.length) return;
+    S[key] = [...new Set([...tagList(S[key]), ...nu])].join(", "); input.value = ""; render(); save(); renderSummary();
+  };
+  input.onkeydown = e => {
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); }
+    else if (e.key === "Backspace" && !input.value) { S[key] = tagList(S[key]).slice(0, -1).join(", "); render(); save(); renderSummary(); }
+  };
+  input.onblur = add;
+  box.onclick = () => input.focus();
+  render();
+}
+
+function renderSetup() {
+  seg($("times"), TIMES, v => S.secs === v && !$("custom").value, v => { S.secs = v; $("custom").value = ""; });
+  seg($("counts"), COUNTS, v => S.count === v, v => { S.count = v; });
+  seg($("poses"), POSES, v => S.poses.includes(v), v => { S.poses = S.poses.includes(v) ? S.poses.filter(x => x !== v) : [...S.poses, v]; });
+  renderSummary();
+}
+function activeSources() { return S.srcs.filter(s => s !== "openverse" || S.gen); }
+function problem() {
+  if (!S.srcs.length) return "Pick at least one source.";
+  if (!activeSources().length) return "Openverse photos are General-rated. Choose a rating with General, or add an anime source.";
+  return "";
+}
+function renderSummary() {
+  const n = S.count, total = n ? n * S.secs : 0;
+  $("total").innerHTML = "";
+  $("total").append(n ? fmtDur(total) : fmtDur(S.secs), el("small", { textContent: n ? "session" : "per pose, no limit" }));
+  const rows = [["Poses", n ? n + " × " + fmtDur(S.secs) : "No limit"],
+    ["Sources", S.srcs.map(s => SRCS.find(x => x[0] === s)[1].replace(" photos", "")).join(", ") || "None"],
+    ["Rating", RATINGS.find(r => r[0] === ratingKey())[1]],
+    ["Pose types", S.poses.length ? String(S.poses.length) : "Any"]];
+  $("sum").innerHTML = "";
+  for (const [a, b] of rows) $("sum").append(el("li", {}, [el("span", { textContent: a }), el("span", { textContent: b })]));
+  $("srcNote").textContent = S.srcs.includes("openverse") && !S.gen ? "Openverse photos are skipped with Sensitive only, since photos are General-rated." : "";
+  $("err").textContent = problem();
+}
+
+$("custom").value = TIMES.some(t => t[0] === S.secs) ? "" : S.secs;
+$("custom").oninput = () => { const c = parseInt($("custom").value, 10); if (c >= 5) { S.secs = Math.min(c, 3600); save(); } renderSetup(); };
+for (const id of ["solo", "full", "sound", "gray"]) { $(id).checked = S[id]; $(id).onchange = () => { S[id] = $(id).checked; save(); }; }
+$("score").value = S.score; $("score").oninput = () => { S.score = Math.max(0, parseInt($("score").value, 10) || 0); save(); };
+$("poseAll").onclick = () => { S.poses = POSES.map(p => p[0]); renderSetup(); save(); };
+$("poseNone").onclick = () => { S.poses = []; renderSetup(); save(); };
+dropdown($("ddSrc"), "lsrc", SRCS, v => S.srcs.includes(v), v => { S.srcs = S.srcs.includes(v) ? S.srcs.filter(x => x !== v) : SRC_IDS.filter(x => x === v || S.srcs.includes(x)); }, true);
+dropdown($("ddRat"), "lrat", RATINGS, v => ratingKey() === v, v => { S.gen = v !== "s"; S.sens = v !== "g"; }, false);
+tagInput($("incBox"), $("incIn"), "inc");
+tagInput($("excBox"), $("excIn"), "exc");
+renderSetup();
 
 // ---------- sources ----------
-// Each returns normalized posts: {key, src, rating:"g"|"s"|"x", score, tags:Set, urls:[], thumb, page, credit, loose}
 let cfg = null, danMax = 6;
-
-function animeWanted() {          // tags in priority order (Danbooru may only accept the first few)
+function animeWanted() {
   const inc = shuffle([...cfg.inc]), w = [];
   if (cfg.poses.length) w.push(pick(cfg.poses));
   if (inc.length) w.push(inc.shift());
   return { w, rest: inc };
 }
-
 async function searchDanbooru() {
   const { w, rest } = animeWanted();
   w.push("rating:" + cfg.ratings.join(","), ...rest);
@@ -211,7 +414,7 @@ async function searchDanbooru() {
   if (cfg.solo) w.push("solo");
   for (;;) {
     const r = await fetch("https://danbooru.donmai.us/posts.json?limit=100&random=true&tags=" + enc(w.slice(0, danMax).join(" ")));
-    if (r.status === 422 && danMax > 1) { danMax--; continue; }   // over the anonymous tag limit
+    if (r.status === 422 && danMax > 1) { danMax--; continue; }
     const data = await r.json().catch(() => null);
     if (!r.ok) throw new Error((data && (data.message || data.error)) || "Danbooru answered " + r.status);
     return (Array.isArray(data) ? data : [])
@@ -221,7 +424,6 @@ async function searchDanbooru() {
         thumb: p.preview_file_url || p.large_file_url, page: "https://danbooru.donmai.us/posts/" + p.id, credit: "Danbooru #" + p.id }));
   }
 }
-
 const SB_RATING = { general: "g", safe: "g", sensitive: "s" };   // questionable/explicit are dropped
 async function searchSafebooru() {
   const { w, rest } = animeWanted();
@@ -245,7 +447,6 @@ async function searchSafebooru() {
       page: `${base}/index.php?page=post&s=view&id=${p.id}`, credit: "Safebooru #" + p.id };
   });
 }
-
 const ovPages = {};
 function licenseName(p) {
   const l = String(p.license || "").toLowerCase();
@@ -255,7 +456,7 @@ function licenseName(p) {
 async function searchOpenverse() {
   const pose = cfg.poses.length ? pick(cfg.poses) : "";
   const q = [pose ? PHOTO_WORDS[pose] || pose.replace(/_/g, " ") : "figure pose", ...cfg.inc.map(t => t.replace(/_/g, " "))].join(" ");
-  const page = 1 + Math.floor(Math.random() * Math.min(ovPages[q] || 1, 12));   // anonymous access reaches 12 pages of 20
+  const page = 1 + Math.floor(Math.random() * Math.min(ovPages[q] || 1, 12));
   const r = await fetch(`https://api.openverse.org/v1/images/?q=${enc(q)}&page_size=20&page=${page}&mature=false`);
   if (!r.ok) throw new Error("Openverse answered " + r.status);
   const d = await r.json();
@@ -282,7 +483,6 @@ function requiredOk(p) {
 
 // ---------- queue ----------
 let queue = [], seen = new Set(), refilling = null, active = [], srcErrors = {}, lastError = null;
-
 function refill() {
   if (refilling) return refilling;
   refilling = (async () => {
@@ -296,18 +496,16 @@ function refill() {
       } catch (e) {
         console.warn("[gesture]", src, e);
         lastError = e;
-        if (++srcErrors[src] >= 2) active = active.filter(s => s !== src);   // give up on this source for the session
+        if (++srcErrors[src] >= 2) active = active.filter(s => s !== src);
       }
     }
   })().finally(() => { refilling = null; });
   return refilling;
 }
-
-// Ways to load an image; the one that works is remembered per source.
 const METHODS = [
   u => [u, "no-referrer"],
   u => [u, "strict-origin-when-cross-origin"],
-  u => ["https://wsrv.nl/?url=" + enc(u) + "&w=1600&we", "no-referrer"],   // wsrv.nl image proxy
+  u => ["https://wsrv.nl/?url=" + enc(u) + "&w=1600&we", "no-referrer"],
 ];
 const method = { danbooru: 0, safebooru: 0, openverse: 0 };
 function loadInto(img, u, m) { const [src, ref] = METHODS[m](u); img.referrerPolicy = ref; img.src = src; }
@@ -324,29 +522,29 @@ function beep(freq, dur, vol = .12) {
 }
 
 // ---------- session ----------
-let hist = [], cur = -1, remaining = 0, running = false, paused = false, lastT = 0, lastBeep = -1, loadToken = 0, fails = 0, lastFailUrl = "";
-
-function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+let hist = [], cur = -1, remaining = 0, running = false, paused = false, lastT = 0, lastBeep = -1, loadToken = 0, fails = 0, lastFailUrl = "", drawn = 0;
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 function hud() {
-  $("clock").textContent = fmt(remaining);
-  $("clock").classList.toggle("low", remaining <= 5 && running);
-  $("bar").style.transform = "scaleX(" + (S.secs ? remaining / S.secs : 0) + ")";
-  $("count").textContent = (cur + 1) + (S.count ? " / " + S.count : "");
-  $("bPause").textContent = paused ? "Resume" : "Pause";
+  const low = remaining <= 5 && running;
+  $("clock").textContent = fmt(remaining); $("clock").classList.toggle("low", low); $("bar").classList.toggle("low", low);
+  $("bar").style.transform = "scaleX(" + (S.secs ? Math.max(0, remaining) / S.secs : 0) + ")";
+  $("count").textContent = Math.max(cur + 1, 0) + (S.count ? " of " + S.count : "");
+  $("bPause").setAttribute("aria-label", paused ? "Resume" : "Pause"); $("bPause").title = (paused ? "Resume" : "Pause") + " (Space)";
+  $("pIcon").innerHTML = paused ? '<path d="M8 5l11 7-11 7z" fill="currentColor"/>' : '<path d="M9 6v12M15 6v12"/>';
+  $("pauseTag").classList.toggle("hide", !paused);
 }
-function link(href, text) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = text; return a; }
+const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer", textContent: text });
 function message(title, text, href) {
   const m = $("msg"); m.innerHTML = "";
   if (!title) { m.classList.add("hide"); return; }
-  const d = document.createElement("div"), b = document.createElement("b");
-  b.textContent = title; d.appendChild(b); d.appendChild(document.createTextNode(text || ""));
-  if (href) { const a = link(href, "test image"); a.style.color = "var(--acc)"; d.appendChild(a); }
-  m.appendChild(d); m.classList.remove("hide");
+  const d = el("div", {}, [el("b", { textContent: title }), text || ""]);
+  if (href) d.append(link(href, "test image"), ".");
+  m.append(d); m.classList.remove("hide");
 }
 function credit(p) {
   const c = $("credit"); c.innerHTML = "";
-  c.appendChild(link(p.page, p.credit));
-  if (p.license) { c.appendChild(document.createTextNode(" · ")); c.appendChild(p.licenseUrl ? link(p.licenseUrl, p.license) : document.createTextNode(p.license)); }
+  c.append(link(p.page, p.credit));
+  if (p.license) c.append(", ", p.licenseUrl ? link(p.licenseUrl, p.license) : p.license);
   c.title = c.textContent;
 }
 function tick(t) {
@@ -355,21 +553,20 @@ function tick(t) {
     remaining -= (t - lastT) / 1000;
     const whole = Math.ceil(remaining);
     if (whole <= 3 && whole >= 1 && whole !== lastBeep) { lastBeep = whole; beep(660, .12); }
-    if (remaining <= 0) { running = false; beep(880, .35, .18); next(); }
+    if (remaining <= 0) { running = false; drawn++; beep(880, .35, .18); next(); }
   }
   lastT = t; hud();
 }
-
 function show(p) {
   running = false; remaining = S.secs; lastBeep = -1;
   const token = ++loadToken, pic = $("pic");
-  message("Loading…", "");
+  message("Loading pose…", "");
   const urls = p.urls.filter((u, i, a) => u && a.indexOf(u) === i);
   const attempts = [];
   for (let k = 0; k < METHODS.length; k++) for (const u of urls) attempts.push([u, (method[p.src] + k) % METHODS.length]);
   let i = 0, curM = 0;
   const tryNext = () => {
-    if (i >= attempts.length) {                     // every way failed for this image
+    if (i >= attempts.length) {
       console.warn("[gesture] image failed every method:", urls);
       fails++; lastFailUrl = urls[0]; hist.splice(cur, 1); cur--;
       return fails >= 4 ? blocked() : next();
@@ -381,7 +578,6 @@ function show(p) {
   tryNext();
   credit(p); preload(); hud();
 }
-
 async function next() {
   if (cur < hist.length - 1) { cur++; return show(hist[cur]); }
   if (S.count && hist.length >= S.count) return finish();
@@ -390,8 +586,8 @@ async function next() {
     message("Finding poses…", "");
     await refill();
     if (!queue.length) {
-      if (!active.length) return message("Couldn't reach the image sites", " " + (lastError ? lastError.message : "") + ". Check your connection or ad blocker, then press ▶ to retry.");
-      return message("No matches", " Nothing matched these filters. Try fewer tags, a lower minimum score, more poses or more sources. Press Esc for settings.");
+      if (!active.length) return message("Couldn't reach the image sites", (lastError ? lastError.message + ". " : "") + "Check your connection or ad blocker, then press skip to try again.");
+      return message("No poses match these filters", "Remove a tag, lower the minimum score, or add poses or sources. Press Esc to change settings.");
     }
   }
   hist.push(queue.shift()); cur = hist.length - 1; show(hist[cur]);
@@ -399,27 +595,22 @@ async function next() {
 }
 function blocked() {
   running = false;
-  message("Images won't load", " The searches work, but the pictures were refused by every loading method. An ad/tracker blocker or your network may be blocking the image servers. Try disabling the blocker for this site, or open this ", lastFailUrl);
+  message("Images won't load", "The searches work, but every way of loading the pictures was refused. An ad or tracker blocker may be blocking the image servers: allow this site in it, or open this ", lastFailUrl);
 }
 function prev() { if (cur > 0) { cur--; show(hist[cur]); } }
+function setToggle(id, on) { $(id).setAttribute("aria-pressed", on); $("pic").classList.toggle(id === "bGray" ? "gray" : "flip", on); }
+const toggle = id => setToggle(id, $(id).getAttribute("aria-pressed") !== "true");
+const togglePause = () => { paused = !paused; hud(); };
 
 function start() {
-  const c = parseInt($("custom").value, 10);
-  if (c >= 5) S.secs = c;
-  Object.assign(S, { inc: $("inc").value, exc: $("exc").value, solo: $("solo").checked, full: $("full").checked,
-    sound: $("sound").checked, gray: $("gray").checked, score: Math.max(0, parseInt($("score").value, 10) || 0),
-    gen: $("r_g").checked, sens: $("r_s").checked, srcs: SRC_IDS.filter(id => $("s_" + id).checked) });
-  save();
-  const ratings = [S.gen && "g", S.sens && "s"].filter(Boolean);
-  active = S.srcs.filter(s => s !== "openverse" || S.gen);   // photos are General-rated
-  const err = !ratings.length ? "Pick at least one content rating."
-    : !S.srcs.length ? "Pick at least one source."
-    : !active.length ? "Openverse photos are General-rated: turn on General, or add an anime source." : "";
+  const err = problem();
   $("err").textContent = err;
   if (err) return;
-  cfg = { inc: tagList(S.inc), exc: tagList(S.exc), poses: [...S.poses], solo: S.solo, full: S.full, ratings, score: S.score };
+  cfg = { inc: tagList(S.inc), exc: tagList(S.exc), poses: [...S.poses], solo: S.solo, full: S.full,
+    ratings: [S.gen && "g", S.sens && "s"].filter(Boolean), score: S.score };
+  active = activeSources();
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
-  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0; lastError = null; danMax = 6;
+  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0; lastError = null; danMax = 6; drawn = 0;
   srcErrors = Object.fromEntries(SRC_IDS.map(s => [s, 0]));
   setToggle("bGray", S.gray); setToggle("bFlip", false);
   $("setup").classList.add("hide"); $("done").classList.add("hide"); $("play").classList.remove("hide");
@@ -428,35 +619,34 @@ function start() {
 }
 function finish() {
   running = false; ++loadToken;
-  $("play").classList.add("hide"); $("done").classList.remove("hide");
+  $("play").classList.add("hide"); $("done").classList.remove("hide"); window.scrollTo(0, 0);
   const shown = hist.slice(0, cur + 1);
-  $("sum").textContent = shown.length + " pose" + (shown.length === 1 ? "" : "s") + " at " + fmt(S.secs) + " each. Click any to open its source page.";
+  $("doneH").textContent = shown.length ? "Nice work." : "Session ended";
+  $("doneSum").textContent = shown.length
+    ? `You drew ${shown.length} pose${shown.length === 1 ? "" : "s"} at ${fmtDur(S.secs)} each. Open any of them below to see the full image and its source.`
+    : "No poses this time. Change the settings and try again.";
   const box = $("thumbs"); box.innerHTML = "";
   for (const p of shown) {
-    const a = link(p.page, ""), im = document.createElement("img");
-    a.title = p.credit + (p.license ? " · " + p.license : "");
-    im.loading = "lazy"; im.alt = p.credit; loadInto(im, p.thumb, method[p.src]);
-    a.appendChild(im); box.appendChild(a);
+    const a = link(p.page, ""), im = el("img", { loading: "lazy", alt: p.credit });
+    a.title = p.credit + (p.license ? ", " + p.license : "");
+    loadInto(im, p.thumb, method[p.src]); a.append(im); box.append(a);
   }
 }
-function setToggle(id, on) {
-  $(id).setAttribute("aria-pressed", on);
-  $("pic").classList.toggle(id === "bGray" ? "gray" : "flip", on);
-}
-const toggle = id => setToggle(id, $(id).getAttribute("aria-pressed") !== "true");
+const toSetup = () => { $("done").classList.add("hide"); $("setup").classList.remove("hide"); renderSetup(); window.scrollTo(0, 0); };
 
 $("go").onclick = start;
-$("again").onclick = () => { $("done").classList.add("hide"); $("setup").classList.remove("hide"); renderSetup(); };
-$("bNext").onclick = () => { if (!active.length) active = S.srcs.filter(s => s !== "openverse" || S.gen); next(); };
+$("again").onclick = start;
+$("back").onclick = toSetup;
+$("bNext").onclick = () => { if (!active.length) active = activeSources(); next(); };
 $("bPrev").onclick = prev;
-$("bPause").onclick = () => { paused = !paused; hud(); };
+$("bPause").onclick = togglePause;
 $("bFlip").onclick = () => toggle("bFlip");
 $("bGray").onclick = () => toggle("bGray");
 $("bEnd").onclick = finish;
 document.addEventListener("keydown", e => {
   if ($("play").classList.contains("hide")) return;
   const k = e.key;
-  if (k === " ") { e.preventDefault(); paused = !paused; hud(); }
+  if (k === " ") { e.preventDefault(); togglePause(); }
   else if (k === "ArrowRight") $("bNext").click();
   else if (k === "ArrowLeft") prev();
   else if (k === "f" || k === "F") toggle("bFlip");
