@@ -259,12 +259,12 @@ const POSES = [["dynamic_pose","Dynamic pose"],["action","Action"],["fighting_st
 const PHOTO_WORDS = {dynamic_pose:"dynamic pose",action:"action shot",fighting_stance:"martial arts",jumping:"jumping",running:"running athlete",dancing:"dancer",midair:"leap",stretching:"stretching",contrapposto:"standing model",foreshortening:"dynamic pose",from_below:"low angle person",from_above:"from above person",kneeling:"kneeling",squatting:"squatting",sitting:"sitting person",lying:"lying down person",arched_back:"backbend",leaning_forward:"leaning forward",looking_back:"looking over shoulder",outstretched_arms:"arms outstretched"};
 const SRCS = [
   ["danbooru","Danbooru","Anime art. The biggest tag database, best for pose tags."],
-  ["safebooru","Safebooru","Anime art from a safe-for-work site, with the same kind of tags."],
+  ["safebooru","Safebooru","Danbooru's safe-for-work mirror. General-rated anime art only."],
   ["openverse","Openverse photos","Free-licensed photos of real people. Searches by your pose and include words; tag-only filters don't apply."]];
 const RATINGS = [
   ["g", "General", "No sexual content."],
-  ["gs", "General and sensitive", "Adds mildly suggestive art: ..."],
-  ["s", "Sensitive only", "Only mildly suggestive art. Photos aren't included."],
+  ["gs", "General and sensitive", "Adds mildly suggestive art, like swimsuits or tight clothing."],
+  ["s", "Sensitive only", "Only mildly suggestive art. Photos and Safebooru aren't included."],
   ["q", "Questionable", "Suggestive or borderline content without explicit depiction."],
   ["gsq", "General, sensitive, and questionable", "Includes general, sensitive, and questionable items."],
   ["e", "Explicit", "Explicit sexual content only."],
@@ -393,10 +393,11 @@ function renderSetup() {
   seg($("poses"), POSES, v => S.poses.includes(v), v => { S.poses = S.poses.includes(v) ? S.poses.filter(x => x !== v) : [...S.poses, v]; });
   renderSummary();
 }
-function activeSources() { return S.srcs.filter(s => s !== "openverse" || S.gen); }
+const GENERAL_ONLY = new Set(["openverse", "safebooru"]);
+function activeSources() { return S.srcs.filter(s => !GENERAL_ONLY.has(s) || S.gen); }
 function problem() {
   if (!S.srcs.length) return "Pick at least one source.";
-  if (!activeSources().length) return "Openverse photos are General-rated. Choose a rating with General, or add an anime source.";
+  if (!activeSources().length) return "Safebooru and Openverse only have General-rated images. Choose a rating that includes General, or add Danbooru.";
   return "";
 }
 function renderSummary() {
@@ -409,7 +410,8 @@ function renderSummary() {
     ["Pose types", S.poses.length ? String(S.poses.length) : "Any"]];
   $("sum").innerHTML = "";
   for (const [a, b] of rows) $("sum").append(el("li", {}, [el("span", { textContent: a }), el("span", { textContent: b })]));
-  $("srcNote").textContent = S.srcs.includes("openverse") && !S.gen ? "Openverse photos are skipped with Sensitive only, since photos are General-rated." : "";
+  const skipped = S.gen ? [] : S.srcs.filter(s => GENERAL_ONLY.has(s)).map(s => SRCS.find(x => x[0] === s)[1]);
+  $("srcNote").textContent = skipped.length ? skipped.join(" and ") + " will be skipped, since they only have General-rated images." : "";
   $("err").textContent = problem();
 }
 
@@ -426,53 +428,50 @@ tagInput($("excBox"), $("excIn"), "exc");
 renderSetup();
 
 // ---------- sources ----------
-let cfg = null, danMax = 6;
-function animeWanted() {
+// Danbooru (and its safe mirror) let anonymous users search only 2 tags.
+// rating: is free, but random=true / order:random count as a tag, so instead we
+// send the 2 most important tags, look up how many posts match, and fetch a
+// random page. Every other filter is checked client-side in requiredOk().
+let cfg = null;
+const DONMAI_MAX_TAGS = 2, DONMAI_MAX_PAGE = 1000, donmaiCounts = {};
+function animeTags() {
   const inc = shuffle([...cfg.inc]), w = [];
   if (cfg.poses.length) w.push(pick(cfg.poses));
-  if (inc.length) w.push(inc.shift());
-  return { w, rest: inc };
-}
-async function searchDanbooru() {
-  const { w, rest } = animeWanted();
-  w.push("rating:" + cfg.ratings.join(","), ...rest);
-  if (cfg.full) w.push("full_body");
+  w.push(...inc);
   if (cfg.solo) w.push("solo");
-  for (;;) {
-    const r = await fetch("https://danbooru.donmai.us/posts.json?limit=100&random=true&tags=" + enc(w.slice(0, danMax).join(" ")));
-    if (r.status === 422 && danMax > 1) { danMax--; continue; }
-    const data = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((data && (data.message || data.error)) || "Danbooru answered " + r.status);
-    return (Array.isArray(data) ? data : [])
-      .filter(p => !p.is_deleted && !p.is_banned && IMG_EXT.has(String(p.file_ext).toLowerCase()))
-      .map(p => ({ key: "d" + p.id, src: "danbooru", rating: p.rating, score: p.score || 0,
-        tags: new Set(String(p.tag_string || "").split(" ")), urls: [p.large_file_url, p.file_url],
-        thumb: p.preview_file_url || p.large_file_url, page: "https://danbooru.donmai.us/posts/" + p.id, credit: "Danbooru #" + p.id }));
+  if (cfg.full) w.push("full_body");
+  return w.slice(0, DONMAI_MAX_TAGS);
+}
+async function donmaiJson(url, name) {
+  const r = await fetch(url);
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && (data.message || data.error)) || name + " answered " + r.status);
+  return data;
+}
+async function searchDonmai(host, src, name, ratings) {
+  const w = animeTags();
+  w.push("rating:" + ratings.join(","));  // free tag; also keeps the count accurate
+  const tags = w.join(" "), key = host + "|" + tags;
+  if (donmaiCounts[key] === undefined) {
+    const c = await donmaiJson(`https://${host}/counts/posts.json?tags=${enc(tags)}`, name);
+    const n = Number(c && c.counts && (c.counts.posts ?? c.counts)) || 0;
+    donmaiCounts[key] = n;
   }
+  const pages = Math.min(DONMAI_MAX_PAGE, Math.ceil(donmaiCounts[key] / 100));
+  if (!pages) return [];
+  const page = 1 + Math.floor(Math.random() * pages);
+  const data = await donmaiJson(`https://${host}/posts.json?limit=100&page=${page}&tags=${enc(tags)}`, name);
+  if (Array.isArray(data) && !data.length && page > 1) donmaiCounts[key] = (page - 1) * 100;  // count was stale
+  return (Array.isArray(data) ? data : [])
+    .filter(p => !p.is_deleted && !p.is_banned && IMG_EXT.has(String(p.file_ext).toLowerCase()))
+    .map(p => ({ key: "d" + p.id, src, rating: p.rating, score: p.score || 0,
+      tags: new Set(String(p.tag_string || "").split(" ")), urls: [p.large_file_url, p.file_url],
+      thumb: p.preview_file_url || p.large_file_url, page: `https://${host}/posts/${p.id}`, credit: name + " #" + p.id }));
 }
-const SB_RATING = { general: "g", safe: "g", sensitive: "s", questionable: "q", explicit: "e" };
-async function searchSafebooru() {
-  const { w, rest } = animeWanted();
-  w.push(...rest);
-  if (cfg.full) w.push("full_body");
-  if (cfg.solo) w.push("solo");
-  w.push(...cfg.exc.map(t => "-" + t), "sort:random");
-  const r = await fetch("https://safebooru.org/index.php?page=dapi&s=post&q=index&json=1&limit=100&tags=" + enc(w.join(" ")));
-  if (!r.ok) throw new Error("Safebooru answered " + r.status);
-  const txt = (await r.text()).trim();
-  let data = txt ? JSON.parse(txt) : [];
-  if (!Array.isArray(data)) data = data.post || [];
-  const base = "https://safebooru.org";
-  return data.filter(p => p.image && IMG_EXT.has(p.image.split(".").pop().toLowerCase())).map(p => {
-    const dir = p.directory, img = p.image, jpg = img.replace(/\.\w+$/, ".jpg");
-    const full = p.file_url || `${base}/images/${dir}/${img}`;
-    const sample = p.sample_url || (p.sample && p.sample !== "0" ? `${base}/samples/${dir}/sample_${jpg}` : "");
-    return { key: "s" + p.id, src: "safebooru", rating: SB_RATING[String(p.rating).toLowerCase()] || "x", score: Number(p.score) || 0,
-      tags: new Set(String(p.tags || "").trim().split(/\s+/)), urls: [sample, full],
-      thumb: p.preview_url || `${base}/thumbnails/${dir}/thumbnail_${jpg}`,
-      page: `${base}/index.php?page=post&s=view&id=${p.id}`, credit: "Safebooru #" + p.id };
-  });
-}
+const searchDanbooru = () => searchDonmai("danbooru.donmai.us", "danbooru", "Danbooru", cfg.ratings);
+// safebooru.org sends no CORS headers, so browsers block it. Danbooru's own
+// safe mirror has the same API, allows CORS, and only serves General posts.
+const searchSafebooru = () => searchDonmai("safebooru.donmai.us", "safebooru", "Safebooru", ["g"]);
 const ovPages = {};
 function licenseName(p) {
   const l = String(p.license || "").toLowerCase();
@@ -548,7 +547,7 @@ function beep(freq, dur, vol = .12) {
 }
 
 // ---------- session ----------
-let hist = [], cur = -1, remaining = 0, running = false, paused = false, lastT = 0, lastBeep = -1, loadToken = 0, fails = 0, lastFailUrl = "", drawn = 0;
+let ticking = false, hist = [], cur = -1, remaining = 0, running = false, paused = false, lastT = 0, lastBeep = -1, loadToken = 0, fails = 0, lastFailUrl = "", drawn = 0;
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 function hud() {
   const low = remaining <= 5 && running;
@@ -574,7 +573,8 @@ function credit(p) {
   c.title = c.textContent;
 }
 function tick(t) {
-  if (!$("play").classList.contains("hide")) requestAnimationFrame(tick);
+  if ($("play").classList.contains("hide")) { ticking = false; return; }
+  requestAnimationFrame(tick);
   if (running && !paused) {
     remaining -= (t - lastT) / 1000;
     const whole = Math.ceil(remaining);
@@ -636,11 +636,11 @@ function start() {
     ratings: [S.gen && "g", S.sens && "s", S.q && "q", S.e && "e"].filter(Boolean), score: S.score };
   active = activeSources();
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { ac = null; }
-  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0; lastError = null; danMax = 6; drawn = 0;
+  queue = []; seen = new Set(); hist = []; cur = -1; paused = false; fails = 0; lastError = null; drawn = 0;
   srcErrors = Object.fromEntries(SRC_IDS.map(s => [s, 0]));
   setToggle("bGray", S.gray); setToggle("bFlip", false);
   $("setup").classList.add("hide"); $("done").classList.add("hide"); $("play").classList.remove("hide");
-  lastT = performance.now(); requestAnimationFrame(tick);
+  lastT = performance.now(); if (!ticking) { ticking = true; requestAnimationFrame(tick); }
   next();
 }
 function finish() {
